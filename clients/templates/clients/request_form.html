@@ -1,0 +1,216 @@
+{% extends 'base.html' %}
+
+{% block title %}Создание заявки{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-7">
+        <div class="card shadow">
+            <div class="card-header">
+                <h4 class="mb-0">📝 Создание новой заявки</h4>
+            </div>
+            <div class="card-body">
+                <form method="post" id="requestForm">
+                    {% csrf_token %}
+
+                    {% if form.errors %}
+                        <div class="alert alert-danger">
+                            <strong>Ошибка!</strong> Пожалуйста, исправьте следующие ошибки:
+                            <ul class="mb-0">
+                                {% for field in form %}
+                                    {% for error in field.errors %}
+                                        <li>{{ field.label }}: {{ error }}</li>
+                                    {% endfor %}
+                                {% endfor %}
+                            </ul>
+                        </div>
+                    {% endif %}
+
+                    <!-- Поле выбора клиента с кнопкой "Добавить" -->
+                    <div class="mb-3">
+                        <label for="{{ form.client.id_for_label }}" class="form-label">Клиент *</label>
+                        <div class="input-group">
+                            {{ form.client }}
+                            <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#addClientModal">
+                                ➕ Новый клиент
+                            </button>
+                        </div>
+                        {% if form.client.errors %}
+                            <div class="text-danger small">{{ form.client.errors }}</div>
+                        {% endif %}
+                        <div class="form-text text-muted small">
+                            Если клиента нет в списке, нажмите "Новый клиент"
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="{{ form.title.id_for_label }}" class="form-label">Тема заявки *</label>
+                        {{ form.title }}
+                        {% if form.title.errors %}
+                            <div class="text-danger small">{{ form.title.errors }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="{{ form.description.id_for_label }}" class="form-label">Описание</label>
+                        {{ form.description }}
+                        {% if form.description.errors %}
+                            <div class="text-danger small">{{ form.description.errors }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label for="{{ form.amount.id_for_label }}" class="form-label">Сумма (₽)</label>
+                            {{ form.amount }}
+                            {% if form.amount.errors %}
+                                <div class="text-danger small">{{ form.amount.errors }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label for="{{ form.deadline.id_for_label }}" class="form-label">Срок выполнения</label>
+                            {{ form.deadline }}
+                            {% if form.deadline.errors %}
+                                <div class="text-danger small">{{ form.deadline.errors }}</div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="{{ form.status.id_for_label }}" class="form-label">Статус</label>
+                        {{ form.status }}
+                        {% if form.status.errors %}
+                            <div class="text-danger small">{{ form.status.errors }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-success">
+                            💾 Сохранить заявку
+                        </button>
+                        <a href="{% url 'clients:request_list' %}" class="btn btn-secondary">
+                            ↩️ Отмена
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Модальное окно для добавления клиента -->
+<div class="modal fade" id="addClientModal" tabindex="-1" aria-labelledby="addClientModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="addClientModalLabel">➕ Добавление нового клиента</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <form id="clientForm">
+                    {% csrf_token %}
+
+                    <div id="clientFormErrors" class="alert alert-danger d-none"></div>
+
+                    <div class="mb-3">
+                        <label for="{{ client_form.full_name.id_for_label }}" class="form-label">ФИО *</label>
+                        {{ client_form.full_name }}
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="{{ client_form.phone.id_for_label }}" class="form-label">Телефон *</label>
+                        {{ client_form.phone }}
+                        <div class="form-text text-muted small">Уникальный номер, нельзя дублировать</div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="{{ client_form.email.id_for_label }}" class="form-label">Email</label>
+                        {{ client_form.email }}
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="{{ client_form.source.id_for_label }}" class="form-label">Источник</label>
+                        {{ client_form.source }}
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Отмена</button>
+                <button type="button" class="btn btn-success" id="saveClientBtn">
+                    💾 Сохранить клиента
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const saveClientBtn = document.getElementById('saveClientBtn');
+        const clientForm = document.getElementById('clientForm');
+        const clientSelect = document.getElementById('{{ form.client.id_for_label }}');
+        const errorsContainer = document.getElementById('clientFormErrors');
+
+        saveClientBtn.addEventListener('click', function() {
+            // Скрываем предыдущие ошибки
+            errorsContainer.classList.add('d-none');
+            errorsContainer.innerHTML = '';
+
+            // Собираем данные формы
+            const formData = new FormData(clientForm);
+
+            // Отправляем AJAX-запрос
+            fetch('{% url "clients:request_create" %}', {
+                method: 'POST',
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value
+                },
+                body: formData
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    // Добавляем клиента в выпадающий список
+                    const option = document.createElement('option');
+                    option.value = data.client_id;
+                    option.text = `${data.client_name} (${data.client_phone})`;
+                    option.selected = true;
+                    clientSelect.appendChild(option);
+
+                    // Закрываем модальное окно
+                    const modal = bootstrap.Modal.getInstance(document.getElementById('addClientModal'));
+                    modal.hide();
+
+                    // Показываем уведомление об успехе
+                    alert('✅ Клиент успешно добавлен!');
+                } else {
+                    // Показываем ошибки
+                    errorsContainer.classList.remove('d-none');
+                    let errorsHtml = '<ul class="mb-0">';
+                    for (const [field, errors] of Object.entries(data.errors)) {
+                        errors.forEach(error => {
+                            errorsHtml += `<li><strong>${field}:</strong> ${error}</li>`;
+                        });
+                    }
+                    errorsHtml += '</ul>';
+                    errorsContainer.innerHTML = errorsHtml;
+                }
+            })
+            .catch(error => {
+                console.error('Ошибка:', error);
+                alert('❌ Произошла ошибка при добавлении клиента');
+            });
+        });
+
+        // Очищаем форму при закрытии модального окна
+        document.getElementById('addClientModal').addEventListener('hidden.bs.modal', function() {
+            clientForm.reset();
+            errorsContainer.classList.add('d-none');
+            errorsContainer.innerHTML = '';
+        });
+    });
+</script>
+{% endblock %}

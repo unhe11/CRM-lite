@@ -1,0 +1,152 @@
+{% extends 'base.html' %}
+
+{% block title %}Заявка #{{ request_obj.id }}{% endblock %}
+
+{% block content %}
+<div class="row">
+    <!-- Основная информация о заявке -->
+    <div class="col-md-8">
+        <div class="card shadow mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h4 class="mb-0">Заявка #{{ request_obj.id }}</h4>
+                <span class="badge {% if request_obj.status == 'new' %}bg-primary{% elif request_obj.status == 'in_progress' %}bg-warning{% elif request_obj.status == 'completed' %}bg-success{% else %}bg-danger{% endif %} badge-status">
+                    {{ request_obj.get_status_display }}
+                </span>
+            </div>
+            <div class="card-body">
+                <h5>{{ request_obj.title }}</h5>
+                <p class="text-muted">{{ request_obj.description|linebreaks }}</p>
+                
+                <hr>
+                
+                <div class="row">
+                    <div class="col-md-6">
+                        <p><strong>👤 Клиент:</strong> {{ request_obj.client.full_name }}</p>
+                        <p><strong>📞 Телефон:</strong> {{ request_obj.client.phone }}</p>
+                        <p><strong>📧 Email:</strong> {{ request_obj.client.email|default:"Не указан" }}</p>
+                    </div>
+                    <div class="col-md-6">
+                        <p><strong>💰 Сумма:</strong> {{ request_obj.amount }} ₽</p>
+                        <p><strong>📅 Создана:</strong> {{ request_obj.created_at|date:"d.m.Y H:i" }}</p>
+                        <p><strong>📅 Срок:</strong> {{ request_obj.deadline|date:"d.m.Y"|default:"Не установлен" }}</p>
+                        <p><strong>👨‍💼 Менеджер:</strong> {{ request_obj.employee.get_full_name|default:request_obj.employee.username|default:"Не назначен" }}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Комментарии -->
+        <div class="card shadow">
+            <div class="card-header">
+                <h5 class="mb-0">💬 Комментарии ({{ comments.count }})</h5>
+            </div>
+            <div class="card-body">
+                <!-- Список комментариев -->
+                {% if comments %}
+                    <div class="mb-4">
+                        {% for comment in comments %}
+                            <div class="border-bottom pb-2 mb-2">
+                                <div class="d-flex justify-content-between">
+                                    <strong>{{ comment.author.get_full_name|default:comment.author.username }}</strong>
+                                    <small class="text-muted">{{ comment.created_at|date:"d.m.Y H:i" }}</small>
+                                </div>
+                                <p class="mb-1">{{ comment.text|linebreaks }}</p>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% else %}
+                    <p class="text-muted">Комментариев пока нет</p>
+                {% endif %}
+                
+                <!-- Форма добавления комментария -->
+                <form method="post" class="mt-3">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label for="id_text" class="form-label">Добавить комментарий</label>
+                        {{ form.text }}
+                        {% if form.text.errors %}
+                            <div class="text-danger small">{{ form.text.errors }}</div>
+                        {% endif %}
+                    </div>
+                    
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary">
+                            💬 Отправить комментарий
+                        </button>
+                        <a href="{% url 'clients:request_list' %}" class="btn btn-secondary">
+                            ↩️ Назад к списку
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <!-- Боковая панель: Изменение статуса и действия -->
+    <div class="col-md-4">
+        <div class="card shadow">
+            <div class="card-header">
+                <h5 class="mb-0">⚡ Действия</h5>
+            </div>
+            <div class="card-body">
+                <h6>Изменить статус</h6>
+                <form method="post" action="{% url 'clients:change_status' request_obj.id %}">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <select name="status" class="form-select">
+                            <option value="new" {% if request_obj.status == 'new' %}selected{% endif %}>Новая</option>
+                            <option value="in_progress" {% if request_obj.status == 'in_progress' %}selected{% endif %}>В работе</option>
+                            <option value="completed" {% if request_obj.status == 'completed' %}selected{% endif %}>Завершена</option>
+                            <option value="rejected" {% if request_obj.status == 'rejected' %}selected{% endif %}>Отказ</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-warning w-100 mb-2">
+                        🔄 Обновить статус
+                    </button>
+                </form>
+                
+                <hr>
+                
+                <div class="d-grid gap-2">
+                    <a href="{% url 'clients:request_edit' request_obj.id %}" class="btn btn-outline-primary">
+                        ✏️ Редактировать заявку
+                    </a>
+                    <a href="{% url 'clients:request_delete' request_obj.id %}" class="btn btn-outline-danger" 
+                       onclick="return confirm('Вы уверены, что хотите удалить эту заявку?')">
+                        🗑️ Удалить заявку
+                    </a>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Информация о клиенте -->
+        <div class="card shadow mt-3">
+            <div class="card-header">
+                <h5 class="mb-0">📋 Информация о клиенте</h5>
+            </div>
+            <div class="card-body">
+                <p><strong>Всего заявок:</strong> {{ request_obj.client.requests.count }}</p>
+                <p><strong>Источник:</strong> {{ request_obj.client.get_source_display }}</p>
+                <p><strong>Дата регистрации:</strong> {{ request_obj.client.created_at|date:"d.m.Y" }}</p>
+                <a href="{% url 'admin:clients_client_change' request_obj.client.id %}" target="_blank" class="btn btn-sm btn-outline-secondary w-100">
+                    📝 Редактировать клиента
+                </a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .badge-status {
+        font-size: 0.9rem;
+        padding: 5px 15px;
+    }
+    .comment-text {
+        background-color: #f8f9fa;
+        padding: 10px;
+        border-radius: 5px;
+    }
+</style>
+{% endblock %}
